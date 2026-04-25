@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rover Diagnostics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ──────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #0b0b14;
+  --bg-card: rgba(16, 16, 32, 0.85);
+  --bg-card-hover: rgba(20, 20, 40, 0.95);
+  --border-card: rgba(255, 255, 255, 0.06);
+  --border-accent: rgba(255, 255, 255, 0.1);
+
+  --text-primary: #e8e8f0;
+  --text-secondary: #6a6a80;
+  --text-dim: #44445a;
+
+  --cyan: #00d4ff;
+  --cyan-dim: rgba(0, 212, 255, 0.15);
+  --magenta: #ff3e8a;
+  --magenta-dim: rgba(255, 62, 138, 0.15);
+  --green: #00ff88;
+  --green-dim: rgba(0, 255, 136, 0.15);
+  --amber: #ffaa00;
+  --amber-dim: rgba(255, 170, 0, 0.15);
+  --red: #ff4444;
+
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+
+  --radius: 14px;
+  --gap: 14px;
+}
+
+html { font-size: 14px; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(0, 212, 255, 0.03) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 50%, rgba(255, 62, 138, 0.03) 0%, transparent 60%);
+}
+
+/* ── Top Bar ───────────────────────────────────────────────────────────── */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: rgba(10, 10, 20, 0.9);
+  border-bottom: 1px solid var(--border-card);
+  backdrop-filter: blur(20px);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.top-bar__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.top-bar__logo {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--cyan), var(--magenta));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700; color: #fff;
+}
+
+.top-bar__title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.top-bar__right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.top-bar__config {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: rgba(255,255,255,0.04);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.status-dot.connected {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse 2s infinite;
+}
+
+.status-dot.disconnected {
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.top-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.top-bar__uptime {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.btn-reset {
+  background: rgba(255, 68, 68, 0.12);
+  color: var(--red);
+  border: 1px solid rgba(255, 68, 68, 0.25);
+  padding: 5px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font-body);
+}
+
+.btn-reset:hover {
+  background: rgba(255, 68, 68, 0.25);
+  border-color: rgba(255, 68, 68, 0.5);
+}
+
+/* ── Dashboard Grid ────────────────────────────────────────────────────── */
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gap);
+  padding: var(--gap);
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius);
+  padding: 16px;
+  backdrop-filter: blur(12px);
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-accent);
+}
+
+.card--wide { grid-column: span 2; }
+.card--full { grid-column: 1 / -1; }
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-card);
+}
+
+.card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.card__icon {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+}
+
+.card--cyan .card__title { color: var(--cyan); }
+.card--cyan .card__icon { background: var(--cyan-dim); color: var(--cyan); }
+.card--magenta .card__title { color: var(--magenta); }
+.card--magenta .card__icon { background: var(--magenta-dim); color: var(--magenta); }
+.card--green .card__title { color: var(--green); }
+.card--green .card__icon { background: var(--green-dim); color: var(--green); }
+.card--amber .card__title { color: var(--amber); }
+.card--amber .card__icon { background: var(--amber-dim); color: var(--amber); }
+
+/* ── Rate Badge ────────────────────────────────────────────────────────── */
+.rate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rate-badge::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+}
+
+.rate-badge.healthy { background: rgba(0,255,136,0.1); color: var(--green); }
+.rate-badge.healthy::before { background: var(--green); box-shadow: 0 0 4px var(--green); }
+.rate-badge.slow { background: rgba(255,170,0,0.1); color: var(--amber); }
+.rate-badge.slow::before { background: var(--amber); box-shadow: 0 0 4px var(--amber); }
+.rate-badge.dead { background: rgba(255,68,68,0.1); color: var(--red); }
+.rate-badge.dead::before { background: var(--red); box-shadow: 0 0 4px var(--red); }
+
+/* ── Data Rows ─────────────────────────────────────────────────────────── */
+.data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.02);
+}
+
+.data-row:last-child { border-bottom: none; }
+
+.data-row__label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  min-width: 90px;
+}
+
+.data-row__value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: right;
+  transition: color 0.3s;
+}
+
+.data-row__unit {
+  font-size: 10px;
+  color: var(--text-dim);
+  min-width: 30px;
+  text-align: right;
+  margin-left: 4px;
+}
+
+/* ── Big Numbers ───────────────────────────────────────────────────────── */
+.big-number {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.big-number__value {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.big-number__label {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.big-number--cyan .big-number__value { color: var(--cyan); }
+.big-number--magenta .big-number__value { color: var(--magenta); }
+.big-number--green .big-number__value { color: var(--green); }
+.big-number--amber .big-number__value { color: var(--amber); }
+
+.big-numbers-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.big-numbers-row .big-number {
+  flex: 1;
+  background: rgba(255,255,255,0.02);
+  border-radius: 10px;
+  padding: 10px 6px;
+}
+
+/* ── Section label ─────────────────────────────────────────────────────── */
+.section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 10px 0 4px;
+}
+
+/* ── Wheel Bars ────────────────────────────────────────────────────────── */
+.wheel-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.wheel-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wheel-bar__label {
+  font-size: 11px;
+  font-weight: 600;
+  width: 16px;
+  color: var(--text-secondary);
+}
+
+.wheel-bar__track {
+  flex: 1;
+  height: 18px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.wheel-bar__fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+  position: relative;
+}
+
+.wheel-bar__fill--left {
+  background: linear-gradient(90deg, var(--cyan), rgba(0,212,255,0.5));
+}
+
+.wheel-bar__fill--right {
+  background: linear-gradient(90deg, var(--magenta), rgba(255,62,138,0.5));
+}
+
+.wheel-bar__val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  min-width: 65px;
+  text-align: right;
+}
+
+/* ── Comparison Bars ───────────────────────────────────────────────────── */
+.cmp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.cmp-row__label {
+  font-size: 11px;
+  font-weight: 600;
+  width: 55px;
+  color: var(--text-secondary);
+}
+
+.cmp-row__bar {
+  flex: 1;
+  height: 20px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.cmp-row__fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+.cmp-row__val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 70px;
+  text-align: right;
+}
+
+/* ── Charts ────────────────────────────────────────────────────────────── */
+.chart-container {
+  width: 100%;
+  height: 150px;
+  margin-top: 8px;
+  position: relative;
+}
+
+.chart-container canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.chart-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.chart-legend__dot {
+  width: 8px; height: 3px;
+  border-radius: 2px;
+}
+
+/* ── Drift Badge ───────────────────────────────────────────────────────── */
+.drift-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: rgba(255,255,255,0.02);
+  border-radius: 8px;
+  margin: 3px 0;
+}
+
+.drift-row__label {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.drift-row__value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.drift-row__value.positive { color: var(--amber); }
+.drift-row__value.negative { color: var(--cyan); }
+.drift-row__value.neutral { color: var(--text-dim); }
+
+/* ── IMU Calibration Badge ─────────────────────────────────────────────── */
+.cal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.cal-badge.calibrated {
+  background: rgba(0,255,136,0.1);
+  color: var(--green);
+}
+
+.cal-badge.calibrating {
+  background: rgba(255,170,0,0.1);
+  color: var(--amber);
+  animation: pulse 1.5s infinite;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .dashboard {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .card--wide { grid-column: span 2; }
+}
+
+@media (max-width: 700px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+  .card--wide { grid-column: span 1; }
+  .big-number__value { font-size: 22px; }
+  .top-bar { flex-wrap: wrap; gap: 8px; }
+  .top-bar__config { display: none; }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ── Top Bar ──────────────────────────────────────────────────────────── -->
+<header class="top-bar">
+  <div class="top-bar__brand">
+    <div class="top-bar__logo">R</div>
+    <span class="top-bar__title">Rover Diagnostics</span>
+  </div>
+  <div class="top-bar__right">
+    <span class="top-bar__config" id="config-info">R=0.045m  L=0.23m</span>
+    <span class="top-bar__status">
+      <span class="status-dot disconnected" id="status-dot"></span>
+      <span id="status-text">Connecting…</span>
+    </span>
+    <span class="top-bar__uptime" id="uptime">00:00:00</span>
+    <button class="btn-reset" id="btn-reset" onclick="doReset()">⟲ Reset</button>
+  </div>
+</header>
+
+<!-- ── Dashboard Grid ──────────────────────────────────────────────────── -->
+<main class="dashboard">
+
+  <!-- ── Card 1: Encoder Odometry ──────────────────────────────────────── -->
+  <section class="card card--cyan" id="card-encoder">
+    <div class="card__header">
+      <div class="card__title">
+        <span class="card__icon">⊚</span> Encoder Odometry
+      </div>
+      <span class="rate-badge dead" id="enc-rate">0 Hz</span>
+    </div>
+    <div class="big-numbers-row">
+      <div class="big-number big-number--cyan">
+        <span class="big-number__value" id="enc-path">0.000</span>
+        <span class="big-number__label">Path Length (m)</span>
+      </div>
+      <div class="big-number big-number--cyan">
+        <span class="big-number__value" id="enc-disp">0.000</span>
+        <span class="big-number__label">Displacement (m)</span>
+      </div>
+    </div>
+    <div class="data-row"><span class="data-row__label">Position X</span><span class="data-row__value" id="enc-x">—</span><span class="data-row__unit">m</span></div>
+    <div class="data-row"><span class="data-row__label">Position Y</span><span class="data-row__value" id="enc-y">—</span><span class="data-row__unit">m</span></div>
+    <div class="data-row"><span class="data-row__label">Heading</span><span class="data-row__value" id="enc-yaw">—</span><span class="data-row__unit">°</span></div>
+    <div class="data-row"><span class="data-row__label">Velocity</span><span class="data-row__value" id="enc-vx">—</span><span class="data-row__unit">m/s</span></div>
+    <div class="data-row"><span class="data-row__label">Angular Rate</span><span class="data-row__value" id="enc-vyaw">—</span><span class="data-row__unit">rad/s</span></div>
+    <div class="data-row"><span class="data-row__label">Messages</span><span class="data-row__value" id="enc-count">0</span><span class="data-row__unit"></span></div>
+  </section>
+
+  <!-- ── Card 2: IMU (BNO055) ──────────────────────────────────────────── -->
+  <section class="card card--magenta" id="card-imu">
+    <div class="card__header">
+      <div class="card__title">
+        <span class="card__icon">◈</span> IMU — BNO055
+      </div>
+      <span class="rate-badge dead" id="imu-rate">0 Hz</span>
+    </div>
+    <div class="big-numbers-row">
+      <div class="big-number big-number--magenta">
+        <span class="big-number__value" id="imu-dist">0.000</span>
+        <span class="big-number__label">IMU Distance (m)</span>
+      </div>
+      <div class="big-number big-number--magenta">
+        <span class="big-number__value" id="imu-heading">0.0</span>
+        <span class="big-number__label">Heading (°)</span>
+      </div>
+    </div>
+    <div class="section-label">Orientation</div>
+    <div class="data-row"><span class="data-row__label">Yaw</span><span class="data-row__value" id="imu-yaw">—</span><span class="data-row__unit">°</span></div>
+    <div class="data-row"><span class="data-row__label">Roll</span><span class="data-row__value" id="imu-roll">—</span><span class="data-row__unit">°</span></div>
+    <div class="data-row"><span class="data-row__label">Pitch</span><span class="data-row__value" id="imu-pitch">—</span><span class="data-row__unit">°</span></div>
+    <div class="section-label">Angular Velocity</div>
+    <div class="data-row"><span class="data-row__label">ω X</span><span class="data-row__value" id="imu-gx">—</span><span class="data-row__unit">rad/s</span></div>
+    <div class="data-row"><span class="data-row__label">ω Y</span><span class="data-row__value" id="imu-gy">—</span><span class="data-row__unit">rad/s</span></div>
+    <div class="data-row"><span class="data-row__label">ω Z</span><span class="data-row__value" id="imu-gz">—</span><span class="data-row__unit">rad/s</span></div>
+    <div class="section-label">Linear Acceleration</div>
+    <div class="data-row"><span class="data-row__label">Accel X</span><span class="data-row__value" id="imu-ax">—</span><span class="data-row__unit">m/s²</span></div>
+    <div class="data-row"><span class="data-row__label">Accel Y</span><span class="data-row__value" id="imu-ay">—</span><span class="data-row__unit">m/s²</span></div>
+    <div class="data-row"><span class="data-row__label">Accel Z</span><span class="data-row__value" id="imu-az">—</span><span class="data-row__unit">m/s²</span></div>
+    <div class="data-row"><span class="data-row__label">|Accel|</span><span class="data-row__value" id="imu-amag">—</span><span class="data-row__unit">m/s²</span></div>
+    <div class="section-label">Double Integration</div>
+    <div class="data-row"><span class="data-row__label">Est. Velocity</span><span class="data-row__value" id="imu-vel">—</span><span class="data-row__unit">m/s</span></div>
+    <div class="data-row"><span class="data-row__label">Est. Distance</span><span class="data-row__value" id="imu-dist2">—</span><span class="data-row__unit">m</span></div>
+    <div class="data-row"><span class="data-row__label">Bias</span><span class="data-row__value"><span class="cal-badge calibrating" id="imu-cal">Calibrating…</span></span><span class="data-row__unit"></span></div>
+    <div class="data-row"><span class="data-row__label">Messages</span><span class="data-row__value" id="imu-count">0</span><span class="data-row__unit"></span></div>
+  </section>
+
+  <!-- ── Card 3: EKF Fused ─────────────────────────────────────────────── -->
+  <section class="card card--green" id="card-ekf">
+    <div class="card__header">
+      <div class="card__title">
+        <span class="card__icon">◎</span> EKF Fused
+      </div>
+      <span class="rate-badge dead" id="ekf-rate">0 Hz</span>
+    </div>
+    <div class="big-numbers-row">
+      <div class="big-number big-number--green">
+        <span class="big-number__value" id="ekf-path">0.000</span>
+        <span class="big-number__label">Path Length (m)</span>
+      </div>
+      <div class="big-number big-number--green">
+        <span class="big-number__value" id="ekf-disp">0.000</span>
+        <span class="big-number__label">Displacement (m)</span>
+      </div>
+    </div>
+    <div class="data-row"><span class="data-row__label">Position X</span><span class="data-row__value" id="ekf-x">—</span><span class="data-row__unit">m</span></div>
+    <div class="data-row"><span class="data-row__label">Position Y</span><span class="data-row__value" id="ekf-y">—</span><span class="data-row__unit">m</span></div>
+    <div class="data-row"><span class="data-row__label">Heading</span><span class="data-row__value" id="ekf-yaw">—</span><span class="data-row__unit">°</span></div>
+    <div class="data-row"><span class="data-row__label">Velocity</span><span class="data-row__value" id="ekf-vx">—</span><span class="data-row__unit">m/s</span></div>
+    <div class="data-row"><span class="data-row__label">Angular Rate</span><span class="data-row__value" id="ekf-vyaw">—</span><span class="data-row__unit">rad/s</span></div>
+    <div class="data-row"><span class="data-row__label">Messages</span><span class="data-row__value" id="ekf-count">0</span><span class="data-row__unit"></span></div>
+  </section>
+
+  <!-- ── Card 4: Per-Wheel Detail ──────────────────────────────────────── -->
+  <section class="card card--cyan" id="card-wheels">
+    <div class="card__header">
+      <div class="card__title">
+        <span class="card__icon">⊕</span> Per-Wheel Detail
+      </div>
+    </div>
+
+    <div class="section-label">Velocity</div>
+    <div class="wheel-bars">
+      <div class="wheel-bar">
+        <span class="wheel-bar__label">L</span>
+        <div class="wheel-bar__track"><div class="wheel-bar__fill wheel-bar__fill--left" id="lv-bar" style="width:0%"></div></div>
+        <span class="wheel-bar__val" id="lv-val">0.000 m/s</span>
+      </div>
+      <div class="wheel-bar">
+        <span class="wheel-bar__label">R</span>
+        <div class="wheel-bar__track"><div class="wheel-bar__fill wheel-bar__fill--right" id="rv-bar" style="width:0%"></div></div>
+        <span class="wheel-bar__val" id="rv-val">0.000 m/s</span>
+      </div>
+    </div>
+
+    <div class="section-label">Distance</div>
+    <div class="wheel-bars">
+      <div class="wheel-bar">
+        <span class="wheel-bar__label">L</span>
+        <div class="wheel-bar__track"><div class="wheel-bar__fill wheel-bar__fill--left" id="ld-bar" style="width:0%"></div></div>
+        <span class="wheel-bar__val" id="ld-val">0.000 m</span>
+      </div>
+      <div class="wheel-bar">
+        <span class="wheel-bar__label">R</span>
+        <div class="wheel-bar__track"><div class="wheel-bar__fill wheel-bar__fill--right" id="rd-bar" style="width:0%"></div></div>
+        <span class="wheel-bar__val" id="rd-val">0.000 m</span>
+      </div>
+    </div>
+
+    <div class="section-label">Difference (L − R)</div>
+    <div class="data-row"><span class="data-row__label">Vel Diff</span><span class="data-row__value" id="vel-diff">0.000</span><span class="data-row__unit">m/s</span></div>
+    <div class="data-row"><span class="data-row__label">Dist Diff</span><span class="data-row__value" id="dist-diff">0.000</span><span class="data-row__unit">m</span></div>
+
+    <div class="section-label">Raw Wheel Topic</div>
+    <div class="data-row"><span class="data-row__label">Raw L Vel</span><span class="data-row__value" id="raw-lv">—</span><span class="data-row__unit"></span></div>
+    <div class="data-row"><span class="data-row__label">Raw R Vel</span><span class="data-row__value" id="raw-rv">—</span><span class="data-row__unit"></span></div>
+    <div class="data-row"><span class="data-row__label">Raw Msgs</span><span class="data-row__value" id="raw-count">0</span><span class="data-row__unit"></span></div>
+
+    <div class="chart-container">
+      <canvas id="chart-wheels"></canvas>
+    </div>
+    <div class="chart-legend">
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--cyan)"></span> Left</span>
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--magenta)"></span> Right</span>
+    </div>
+  </section>
+
+  <!-- ── Card 5: Comparison & Drift ────────────────────────────────────── -->
+  <section class="card card--amber card--wide" id="card-comparison">
+    <div class="card__header">
+      <div class="card__title">
+        <span class="card__icon">⊗</span> Comparison & Drift Analysis
+      </div>
+    </div>
+
+    <div class="section-label">Distance Comparison</div>
+    <div class="cmp-row">
+      <span class="cmp-row__label" style="color:var(--cyan)">Encoder</span>
+      <div class="cmp-row__bar"><div class="cmp-row__fill" id="cmp-enc-bar" style="width:0%;background:linear-gradient(90deg,var(--cyan),rgba(0,212,255,0.3))"></div></div>
+      <span class="cmp-row__val" id="cmp-enc-val" style="color:var(--cyan)">0.000 m</span>
+    </div>
+    <div class="cmp-row">
+      <span class="cmp-row__label" style="color:var(--magenta)">IMU</span>
+      <div class="cmp-row__bar"><div class="cmp-row__fill" id="cmp-imu-bar" style="width:0%;background:linear-gradient(90deg,var(--magenta),rgba(255,62,138,0.3))"></div></div>
+      <span class="cmp-row__val" id="cmp-imu-val" style="color:var(--magenta)">0.000 m</span>
+    </div>
+    <div class="cmp-row">
+      <span class="cmp-row__label" style="color:var(--green)">EKF</span>
+      <div class="cmp-row__bar"><div class="cmp-row__fill" id="cmp-ekf-bar" style="width:0%;background:linear-gradient(90deg,var(--green),rgba(0,255,136,0.3))"></div></div>
+      <span class="cmp-row__val" id="cmp-ekf-val" style="color:var(--green)">0.000 m</span>
+    </div>
+
+    <div class="section-label" style="margin-top:12px">Drift Metrics</div>
+    <div class="drift-row">
+      <span class="drift-row__label">Encoder − IMU Distance</span>
+      <span class="drift-row__value neutral" id="drift-enc-imu">0.000 m</span>
+    </div>
+    <div class="drift-row">
+      <span class="drift-row__label">Encoder − EKF Distance</span>
+      <span class="drift-row__value neutral" id="drift-enc-ekf">0.000 m</span>
+    </div>
+    <div class="drift-row">
+      <span class="drift-row__label">Heading Δ (Enc − IMU)</span>
+      <span class="drift-row__value neutral" id="drift-heading">0.0°</span>
+    </div>
+    <div class="drift-row">
+      <span class="drift-row__label">Left − Right Wheel</span>
+      <span class="drift-row__value neutral" id="drift-lr">0.000 m</span>
+    </div>
+
+    <div class="section-label" style="margin-top:12px">Distance Over Time</div>
+    <div class="chart-container" style="height:170px">
+      <canvas id="chart-distance"></canvas>
+    </div>
+    <div class="chart-legend">
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--cyan)"></span> Encoder</span>
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--magenta)"></span> IMU</span>
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--green)"></span> EKF</span>
+    </div>
+
+    <div class="section-label" style="margin-top:12px">Heading Over Time</div>
+    <div class="chart-container" style="height:140px">
+      <canvas id="chart-heading"></canvas>
+    </div>
+    <div class="chart-legend">
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--cyan)"></span> Encoder</span>
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--magenta)"></span> IMU</span>
+      <span class="chart-legend__item"><span class="chart-legend__dot" style="background:var(--green)"></span> EKF</span>
+    </div>
+  </section>
+
+</main>
+
+<!-- ── JavaScript ──────────────────────────────────────────────────────── -->
+<script>
+(function() {
+  'use strict';
+
+  // ── State ───────────────────────────────────────────────────────────────
+  let connected = false;
+  let failCount = 0;
+  const POLL_MS = 100;
+  const MAX_FAILS = 10;
+
+  // ── Helpers ─────────────────────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+
+  function fmt(v, d) {
+    if (v === null || v === undefined) return '—';
+    d = d !== undefined ? d : 4;
+    return Number(v).toFixed(d);
+  }
+
+  function formatUptime(sec) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = Math.floor(sec % 60);
+    return String(h).padStart(2, '0') + ':' +
+           String(m).padStart(2, '0') + ':' +
+           String(s).padStart(2, '0');
+  }
+
+  function rateClass(rate, expected) {
+    if (rate === 0) return 'dead';
+    if (rate < expected * 0.4) return 'slow';
+    return 'healthy';
+  }
+
+  function setRate(elemId, rate, expected) {
+    const el = $(elemId);
+    el.textContent = rate + ' Hz';
+    el.className = 'rate-badge ' + rateClass(rate, expected);
+  }
+
+  function driftColor(val) {
+    if (Math.abs(val) < 0.005) return 'neutral';
+    return val > 0 ? 'positive' : 'negative';
+  }
+
+  function barPercent(val, max) {
+    if (max <= 0) return 0;
+    return Math.min(100, Math.max(0, (Math.abs(val) / max) * 100));
+  }
+
+  // ── Chart Renderer ─────────────────────────────────────────────────────
+  function drawChart(canvas, datasets, opts) {
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    const pad = { top: 8, right: 58, bottom: 16, left: 6 };
+    const pw = w - pad.left - pad.right;
+    const ph = h - pad.top - pad.bottom;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Find Y range
+    let yMin = Infinity, yMax = -Infinity;
+    datasets.forEach(ds => {
+      for (let i = 0; i < ds.data.length; i++) {
+        const v = ds.data[i];
+        if (v < yMin) yMin = v;
+        if (v > yMax) yMax = v;
+      }
+    });
+
+    if (!isFinite(yMin)) { yMin = 0; yMax = 1; }
+    const yRange = yMax - yMin || 1;
+    yMin -= yRange * 0.1;
+    yMax += yRange * 0.1;
+    const yr = yMax - yMin;
+
+    // Grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#555568';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'left';
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.top + (ph * i / 4);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + pw, y);
+      ctx.stroke();
+      const val = yMax - (yr * i / 4);
+      ctx.fillText(val.toFixed(2), pad.left + pw + 4, y + 3);
+    }
+
+    // Lines
+    datasets.forEach(ds => {
+      const n = ds.data.length;
+      if (n < 2) return;
+
+      ctx.strokeStyle = ds.color;
+      ctx.lineWidth = ds.width || 1.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+
+      for (let i = 0; i < n; i++) {
+        const x = pad.left + (pw * i / (n - 1));
+        const y = pad.top + ph * (1 - (ds.data[i] - yMin) / yr);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // End dot
+      const lastX = pad.left + pw;
+      const lastY = pad.top + ph * (1 - (ds.data[n - 1] - yMin) / yr);
+      ctx.fillStyle = ds.color;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // ── Update Dashboard ───────────────────────────────────────────────────
+  function updateDashboard(d) {
+    // Config
+    $('config-info').textContent =
+      'R=' + d.config.wheel_radius + 'm  L=' + d.config.wheel_base + 'm';
+
+    // Uptime
+    $('uptime').textContent = formatUptime(d.uptime);
+
+    // ── Encoder ──
+    setRate('enc-rate', d.encoder.msg_rate, 30);
+    $('enc-path').textContent = fmt(d.encoder.path_length, 3);
+    $('enc-disp').textContent = fmt(d.encoder.displacement, 3);
+    $('enc-x').textContent = fmt(d.encoder.x);
+    $('enc-y').textContent = fmt(d.encoder.y);
+    $('enc-yaw').textContent = fmt(d.encoder.yaw_deg, 1);
+    $('enc-vx').textContent = fmt(d.encoder.vx);
+    $('enc-vyaw').textContent = fmt(d.encoder.vyaw);
+    $('enc-count').textContent = d.encoder.msg_count;
+
+    // ── IMU ──
+    setRate('imu-rate', d.imu.msg_rate, 50);
+    $('imu-dist').textContent = fmt(d.imu.distance, 3);
+    $('imu-heading').textContent = fmt(d.imu.yaw_deg, 1);
+    $('imu-yaw').textContent = fmt(d.imu.yaw_deg, 2);
+    $('imu-roll').textContent = fmt(d.imu.roll_deg, 2);
+    $('imu-pitch').textContent = fmt(d.imu.pitch_deg, 2);
+    $('imu-gx').textContent = fmt(d.imu.angular_rate_x);
+    $('imu-gy').textContent = fmt(d.imu.angular_rate_y);
+    $('imu-gz').textContent = fmt(d.imu.angular_rate_z);
+    $('imu-ax').textContent = fmt(d.imu.accel_x);
+    $('imu-ay').textContent = fmt(d.imu.accel_y);
+    $('imu-az').textContent = fmt(d.imu.accel_z);
+    $('imu-amag').textContent = fmt(d.imu.accel_mag, 3);
+    $('imu-vel').textContent = fmt(d.imu.velocity);
+    $('imu-dist2').textContent = fmt(d.imu.distance);
+    $('imu-count').textContent = d.imu.msg_count;
+
+    const calEl = $('imu-cal');
+    if (d.imu.bias_calibrated) {
+      calEl.className = 'cal-badge calibrated';
+      calEl.textContent = '✓ x=' + fmt(d.imu.bias_x, 3) + ' y=' + fmt(d.imu.bias_y, 3);
+    } else {
+      calEl.className = 'cal-badge calibrating';
+      calEl.textContent = 'Calibrating…';
+    }
+
+    // ── EKF ──
+    setRate('ekf-rate', d.ekf.msg_rate, 10);
+    $('ekf-path').textContent = fmt(d.ekf.path_length, 3);
+    $('ekf-disp').textContent = fmt(d.ekf.displacement, 3);
+    $('ekf-x').textContent = fmt(d.ekf.x);
+    $('ekf-y').textContent = fmt(d.ekf.y);
+    $('ekf-yaw').textContent = fmt(d.ekf.yaw_deg, 1);
+    $('ekf-vx').textContent = fmt(d.ekf.vx);
+    $('ekf-vyaw').textContent = fmt(d.ekf.vyaw);
+    $('ekf-count').textContent = d.ekf.msg_count;
+
+    // ── Wheels ──
+    const maxVel = Math.max(Math.abs(d.wheels.left_vel), Math.abs(d.wheels.right_vel), 0.01);
+    const maxDist = Math.max(d.wheels.left_distance, d.wheels.right_distance, 0.01);
+
+    $('lv-bar').style.width = barPercent(d.wheels.left_vel, maxVel) + '%';
+    $('rv-bar').style.width = barPercent(d.wheels.right_vel, maxVel) + '%';
+    $('lv-val').textContent = fmt(d.wheels.left_vel, 3) + ' m/s';
+    $('rv-val').textContent = fmt(d.wheels.right_vel, 3) + ' m/s';
+
+    $('ld-bar').style.width = barPercent(d.wheels.left_distance, maxDist) + '%';
+    $('rd-bar').style.width = barPercent(d.wheels.right_distance, maxDist) + '%';
+    $('ld-val').textContent = fmt(d.wheels.left_distance, 3) + ' m';
+    $('rd-val').textContent = fmt(d.wheels.right_distance, 3) + ' m';
+
+    $('vel-diff').textContent = fmt(d.wheels.vel_diff);
+    $('dist-diff').textContent = fmt(d.wheels.dist_diff);
+
+    $('raw-lv').textContent = d.wheels.raw_msg_count > 0 ? fmt(d.wheels.raw_left_vel) : '—';
+    $('raw-rv').textContent = d.wheels.raw_msg_count > 0 ? fmt(d.wheels.raw_right_vel) : '—';
+    $('raw-count').textContent = d.wheels.raw_msg_count;
+
+    // ── Comparison bars ──
+    const maxCmp = Math.max(
+      d.encoder.path_length, d.imu.distance, d.ekf.path_length, 0.01);
+
+    $('cmp-enc-bar').style.width = barPercent(d.encoder.path_length, maxCmp) + '%';
+    $('cmp-imu-bar').style.width = barPercent(d.imu.distance, maxCmp) + '%';
+    $('cmp-ekf-bar').style.width = barPercent(d.ekf.path_length, maxCmp) + '%';
+
+    $('cmp-enc-val').textContent = fmt(d.encoder.path_length, 3) + ' m';
+    $('cmp-imu-val').textContent = fmt(d.imu.distance, 3) + ' m';
+    $('cmp-ekf-val').textContent = fmt(d.ekf.path_length, 3) + ' m';
+
+    // ── Drift values ──
+    const dEI = d.comparison.enc_vs_imu_dist;
+    const dEE = d.comparison.enc_vs_ekf_dist;
+    const dH  = d.comparison.heading_diff_enc_imu;
+    const dLR = d.comparison.left_right_diff;
+
+    const drEI = $('drift-enc-imu');
+    drEI.textContent = (dEI >= 0 ? '+' : '') + fmt(dEI, 3) + ' m';
+    drEI.className = 'drift-row__value ' + driftColor(dEI);
+
+    const drEE = $('drift-enc-ekf');
+    drEE.textContent = (dEE >= 0 ? '+' : '') + fmt(dEE, 3) + ' m';
+    drEE.className = 'drift-row__value ' + driftColor(dEE);
+
+    const drH = $('drift-heading');
+    drH.textContent = (dH >= 0 ? '+' : '') + fmt(dH, 1) + '°';
+    drH.className = 'drift-row__value ' + driftColor(dH);
+
+    const drLR = $('drift-lr');
+    drLR.textContent = (dLR >= 0 ? '+' : '') + fmt(dLR, 3) + ' m';
+    drLR.className = 'drift-row__value ' + driftColor(dLR);
+
+    // ── Charts ──
+    if (d.history && d.history.time && d.history.time.length > 1) {
+      drawChart($('chart-distance'), [
+        { data: d.history.enc_path, color: '#00d4ff', width: 2, label: 'Enc' },
+        { data: d.history.imu_dist, color: '#ff3e8a', width: 2, label: 'IMU' },
+        { data: d.history.ekf_path, color: '#00ff88', width: 2, label: 'EKF' },
+      ]);
+
+      drawChart($('chart-heading'), [
+        { data: d.history.enc_yaw, color: '#00d4ff', width: 1.5, label: 'Enc' },
+        { data: d.history.imu_yaw, color: '#ff3e8a', width: 1.5, label: 'IMU' },
+        { data: d.history.ekf_yaw, color: '#00ff88', width: 1.5, label: 'EKF' },
+      ]);
+
+      drawChart($('chart-wheels'), [
+        { data: d.history.left_dist, color: '#00d4ff', width: 1.5, label: 'Left' },
+        { data: d.history.right_dist, color: '#ff3e8a', width: 1.5, label: 'Right' },
+      ]);
+    }
+  }
+
+  // ── Polling ─────────────────────────────────────────────────────────────
+  function poll() {
+    fetch('/data')
+      .then(r => r.json())
+      .then(data => {
+        if (!connected) {
+          connected = true;
+          $('status-dot').className = 'status-dot connected';
+          $('status-text').textContent = 'Connected';
+        }
+        failCount = 0;
+        updateDashboard(data);
+      })
+      .catch(() => {
+        failCount++;
+        if (failCount >= MAX_FAILS && connected) {
+          connected = false;
+          $('status-dot').className = 'status-dot disconnected';
+          $('status-text').textContent = 'Disconnected';
+        }
+      });
+  }
+
+  setInterval(poll, POLL_MS);
+  poll();
+
+  // ── Reset ───────────────────────────────────────────────────────────────
+  window.doReset = function() {
+    if (confirm('Reset all distance accumulators and charts?')) {
+      fetch('/reset').catch(() => {});
+    }
+  };
+
+  // ── Resize charts on window resize ─────────────────────────────────────
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => poll(), 200);
+  });
+
+})();
+</script>
+</body>
+</html>

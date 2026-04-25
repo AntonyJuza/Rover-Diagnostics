@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>rover_diagnostics</name>
+  <version>0.1.0</version>
+  <description>
+    Wheel encoder and IMU diagnostics test package.
+    Measures distance from encoders (left/right/total) and IMU,
+    then serves a real-time web dashboard for comparison and debugging.
+  </description>
+  <maintainer email="Antonyjuza@gmail.com">Juza</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
