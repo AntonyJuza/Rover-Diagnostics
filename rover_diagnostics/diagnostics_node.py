@@ -26,6 +26,7 @@ from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import Imu
 from std_msgs.msg import Float64MultiArray
+from rclpy.qos import qos_profile_sensor_data
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -150,7 +151,7 @@ class DiagnosticsNode(Node):
         self.create_subscription(
             Odometry, '/odom', self.odom_callback, 10)
         self.create_subscription(
-            Imu, '/imu/bno055', self.imu_callback, 10)
+            Imu, '/imu/bno055', self.imu_callback, qos_profile_sensor_data)
         self.create_subscription(
             Odometry, '/odometry/filtered', self.ekf_callback, 10)
         self.create_subscription(
@@ -563,7 +564,8 @@ def main(args=None):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':
